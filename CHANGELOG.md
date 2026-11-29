@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [unreleased]
 
+### Fixed
+
+- `max_count` counted commits that only `refs/stash` or `refs/notes/*` reach, so fewer commits were shown.
+
 
 ## [0.7.5] - 2026-08-06
 
