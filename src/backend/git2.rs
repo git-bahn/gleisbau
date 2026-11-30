@@ -111,7 +111,7 @@ pub fn configure_revwalk(
     } else {
         // Walk only the refs that become branches. Commits that only other
         // refs reach, such as refs/stash or refs/notes/*, are never put on a
-        // branch, so they would be dropped after counting against max_count.
+        // branch.
         let globs: &[&str] = if include_remote {
             &["refs/heads/*", "refs/remotes/*", "refs/tags/*"]
         } else {

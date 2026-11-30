@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [unreleased]
 
+### Changed
+
+- GitGraph no longer drops commits that are on no branch.
+  A refspec that reaches such commits, like `stash@{0}`, now gives an error.
+
 ### Fixed
 
 - `max_count` counted commits that only `refs/stash` or `refs/notes/*` reach, so fewer commits were shown.
