@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [unreleased]
 
+### Changed
+
+- GitGraph no longer drops commits that are on no branch.
+  Such commits, like a stash or a detached HEAD, get an anonymous branch.
+
+### Fixed
+
+- `max_count` counted commits that only `refs/stash` or `refs/notes/*` reach, so fewer commits were shown.
+
 
 ## [0.7.5] - 2026-08-06
 

@@ -1,5 +1,5 @@
 /*! git2 backend for Gleisbau.
-*/
+ */
 use std::collections::HashMap;
 use std::hash::Hash;
 
@@ -109,9 +109,18 @@ pub fn configure_revwalk(
         walk.push(object.id())
             .map_err(|err| err.message().to_string())?;
     } else {
-        let glob = if include_remote { "*" } else { "refs/heads/*" };
-        walk.push_glob(glob)
-            .map_err(|err| err.message().to_string())?;
+        // Walk only the refs that become branches. Commits that only other
+        // refs reach, such as refs/stash or refs/notes/*, are never put on a
+        // branch.
+        let globs: &[&str] = if include_remote {
+            &["refs/heads/*", "refs/remotes/*", "refs/tags/*"]
+        } else {
+            &["refs/heads/*"]
+        };
+        for glob in globs {
+            walk.push_glob(glob)
+                .map_err(|err| err.message().to_string())?;
+        }
     }
     Ok(())
 }
@@ -189,7 +198,7 @@ pub fn assign_branches(
     }
 
     // Update variable 'branches' to remove skipped branches
-    let branches: Vec<_> = branches
+    let mut branches: Vec<_> = branches
         .into_iter()
         .enumerate()
         .filter_map(|(arr_index, branch)| {
@@ -200,6 +209,38 @@ pub fn assign_branches(
             }
         })
         .collect();
+
+    // A commit that no branch reaches, like a stash or a detached HEAD,
+    // starts an anonymous branch with the lowest persistence. Children come
+    // before their parents, so the real branches have claimed their commits.
+    for idx in 0..commits.len() {
+        if commits[idx].branch_trace.is_some() {
+            continue;
+        }
+        let oid = commits[idx].oid;
+        let branch_index = Binx::new(branches.len());
+        branches.push(BranchInfo {
+            target: oid,
+            merge_target: None,
+            source_branch: None,
+            target_branch: None,
+            name: format!("anonhead-{}", branches.len()),
+            persistence: u8::MAX,
+            is_remote: false,
+            is_merged: false,
+            is_tag: false,
+            range: (None, Some(idx)),
+        });
+        trace_branch(
+            repository,
+            commits,
+            indices,
+            &mut branches,
+            oid,
+            branch_index,
+        )
+        .map_err(|err| err.message().to_string())?;
+    }
 
     Ok(branches)
 }
@@ -592,3 +633,52 @@ fn finalize_branch_range(branch: &mut BranchInfo, start_index: Option<i32>) {
 }
 
 use crate::track::branch_order;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use git2::{Signature, Time};
+
+    #[test]
+    fn revwalk_skips_commits_that_only_other_refs_reach() {
+        let path = std::env::temp_dir().join(format!("gleisbau-revwalk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let repository = Repository::init(&path).unwrap();
+        let tree = repository
+            .find_tree(repository.index().unwrap().write_tree().unwrap())
+            .unwrap();
+        let mut branch_commits = Vec::new();
+        for i in 1..=3 {
+            let sig = Signature::new("test", "test@example.com", &Time::new(i, 0)).unwrap();
+            let parents: Vec<Commit> = repository
+                .head()
+                .ok()
+                .map(|head| head.peel_to_commit().unwrap())
+                .into_iter()
+                .collect();
+            let parents: Vec<&Commit> = parents.iter().collect();
+            let oid = repository
+                .commit(Some("HEAD"), &sig, &sig, "commit", &tree, &parents)
+                .unwrap();
+            branch_commits.insert(0, oid);
+        }
+        // The newest commit is the one in refs/notes/commits.
+        let sig = Signature::new("test", "test@example.com", &Time::new(10, 0)).unwrap();
+        repository
+            .note(&sig, &sig, None, branch_commits[0], "note", false)
+            .unwrap();
+
+        for include_remote in [true, false] {
+            let mut walk = repository.revwalk().unwrap();
+            walk.set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::TIME)
+                .unwrap();
+            configure_revwalk(&repository, &mut walk, None, &[], include_remote).unwrap();
+            let walked: Vec<Oid> = walk.map(|oid| oid.unwrap()).collect();
+            assert_eq!(walked, branch_commits);
+        }
+
+        drop(tree);
+        drop(repository);
+        std::fs::remove_dir_all(&path).unwrap();
+    }
+}
