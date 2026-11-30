@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - GitGraph no longer drops commits that are on no branch.
-  A refspec that reaches such commits, like `stash@{0}`, now gives an error.
+  Such commits, like a stash or a detached HEAD, get an anonymous branch.
 
 ### Fixed
 

@@ -198,7 +198,7 @@ pub fn assign_branches(
     }
 
     // Update variable 'branches' to remove skipped branches
-    let branches: Vec<_> = branches
+    let mut branches: Vec<_> = branches
         .into_iter()
         .enumerate()
         .filter_map(|(arr_index, branch)| {
@@ -209,6 +209,38 @@ pub fn assign_branches(
             }
         })
         .collect();
+
+    // A commit that no branch reaches, like a stash or a detached HEAD,
+    // starts an anonymous branch with the lowest persistence. Children come
+    // before their parents, so the real branches have claimed their commits.
+    for idx in 0..commits.len() {
+        if commits[idx].branch_trace.is_some() {
+            continue;
+        }
+        let oid = commits[idx].oid;
+        let branch_index = Binx::new(branches.len());
+        branches.push(BranchInfo {
+            target: oid,
+            merge_target: None,
+            source_branch: None,
+            target_branch: None,
+            name: format!("anonhead-{}", branches.len()),
+            persistence: u8::MAX,
+            is_remote: false,
+            is_merged: false,
+            is_tag: false,
+            range: (None, Some(idx)),
+        });
+        trace_branch(
+            repository,
+            commits,
+            indices,
+            &mut branches,
+            oid,
+            branch_index,
+        )
+        .map_err(|err| err.message().to_string())?;
+    }
 
     Ok(branches)
 }
