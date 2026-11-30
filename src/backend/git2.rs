@@ -1,5 +1,5 @@
 /*! git2 backend for Gleisbau.
-*/
+ */
 use std::collections::HashMap;
 use std::hash::Hash;
 
