@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [unreleased]
 
 
+## [0.7.7] - 2026-12-29
+
+### Added
+
+- Support for sha-256 repo (via git2 0.22)
+
+
 ## [0.7.6] - 2026-11-30
 
 ### Changed
