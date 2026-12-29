@@ -1,6 +1,6 @@
 [package]
 name = "gleisbau"
-version = "0.7.6"
+version = "0.7.7"
 authors = [
     "Martin Lange <martin_lange_@gmx.net>",
     "Peer Sommerlund <peer.sommerlund@gmail.com>",
@@ -22,7 +22,7 @@ debug-assertions = false
 overflow-checks = false
 
 [dependencies]
-git2 = {version = "0.21", default-features = false, optional = false}
+git2 = {version = "0.22", default-features = false, optional = false}
 regex = {version = "1.7", default-features = false, optional = false, features = ["std"]}
 serde = "1.0"
 serde_derive = {version = "1.0", default-features = false, optional = false}
